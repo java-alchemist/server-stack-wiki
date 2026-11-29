@@ -26,7 +26,7 @@ The conventions below apply to any host running this fleet pattern. Two hosts ar
 |-------|------|----------------------|------|----------------|---------|
 | Radiance | `radiance-stack` | `/opt/data/radiance-stack` | `radiance` | `radiance` | Qwen3.8-Flash-Next LLM inference (OpenAI-compatible API) on the R9700 |
 | Server env | `server-stack` | `/opt/data/server-stack` | — (operator-driven) | — | Owns the shared `/opt/data/stack-env`; no containers |
-| ClamAV | `clamav-stack` | `/opt/data/clamav-stack` | — (operator-driven) | — | Downloads AV triage: scans `~/Downloads` via clamd, sorts scanned/quarantine; no containers, no secrets |
+| ClamAV | `clamav-stack` | `/opt/data/clamav-stack` | — (operator session) | — | Downloads AV triage: containerized clamd scans `~/Downloads`, sorts scanned/quarantine; no ports, no secrets |
 
 freya is a live tailnet node: `https://radiance.tail6a7569.ts.net` serves (the sidecar's SERVE route and `make test` health checks pass).
 
