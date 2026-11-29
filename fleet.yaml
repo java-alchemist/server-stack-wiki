@@ -21,3 +21,4 @@ stacks:
   ca:        { host: tva, path: /opt/data/ca-stack }
   server:    { host: tva, path: /opt/data/server-stack, containers: false }   # owns /opt/data/stack-env; no podman
   radiance:  { host: freya, path: /opt/data/radiance-stack }                   # LLM engine + tailscale sidecar; stack user radiance (uid 1002); model 'flashnext' on loopback :8000 → https://radiance.tail6a7569.ts.net
+  clamav:    { host: freya, path: /opt/data/clamav-stack, containers: false }  # download AV triage (clamd + systemd units); operator-driven, no user/secrets

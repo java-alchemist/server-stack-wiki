@@ -26,6 +26,7 @@ The conventions below apply to any host running this fleet pattern. Two hosts ar
 |-------|------|----------------------|------|----------------|---------|
 | Radiance | `radiance-stack` | `/opt/data/radiance-stack` | `radiance` | `radiance` | Qwen3.8-Flash-Next LLM inference (OpenAI-compatible API) on the R9700 |
 | Server env | `server-stack` | `/opt/data/server-stack` | — (operator-driven) | — | Owns the shared `/opt/data/stack-env`; no containers |
+| ClamAV | `clamav-stack` | `/opt/data/clamav-stack` | — (operator-driven) | — | Downloads AV triage: scans `~/Downloads` via clamd, sorts scanned/quarantine; no containers, no secrets |
 
 freya is a live tailnet node: `https://radiance.tail6a7569.ts.net` serves (the sidecar's SERVE route and `make test` health checks pass).
 
@@ -35,6 +36,7 @@ All repos live under `java-alchemist` on GitHub. No host ports — everything is
 
 Deep dives into how each stack works, its services, data layout, secrets, and gotchas:
 
+- **[clamav-stack](stacks/clamav-stack.md)** — ClamAV download triage on freya (host-level; systemd units only)
 - **[dns-stack](stacks/dns-stack.md)** — Pi-hole DNS resolver + Caddy HTTPS reverse proxy
 - **[dozzle-stack](stacks/dozzle-stack.md)** — Central container log viewer hub (mTLS gRPC)
 - **[ha-stack](stacks/ha-stack.md)** — Home Assistant Core + ZHA; USB device passthrough via `make add-device` convention
