@@ -9,7 +9,7 @@ no UI, no exposed ports — a containerized `clamd` scans finished files in
 
 Protects the operator's workstation rather than serving the tailnet. Watches
 are opt-in per directory (`make add-watch DIR=...`, `make setup` configures
-none); every finished file in a watched dir is scanned. **Clean files stay
+none); every file in a watched dir, at ANY DEPTH, is scanned. **Clean files stay
 put** (verdict cached per mtime+size, `scan-cache`); only infected files move
 → a hidden **`.quarantine/` subfolder inside that watched dir** + journal
 alert; scan errors stay put, uncached. History: native host-stack → v1
@@ -38,7 +38,9 @@ Units: engine trio (`clamav-stack.service`,
 `clamav-stack-freshclam.{service,timer}`) renders into
 `/var/lib/clamav-stack/.config/systemd/user` (linger on); watcher units
 (`downloads-scan.service` + `downloads-scan-<label>.path` ×N) into the
-operator's unit dir. `/etc/sudoers.d/clamav-stack-ops` = jellyfin pattern:
+operator's unit dir, plus `downloads-scan.timer` (6h recursive sweep — path
+units only react to the watched dir's own top level).
+`/etc/sudoers.d/clamav-stack-ops` = jellyfin pattern:
 `bfrey ALL=(clamav) CWD=<repo> NOPASSWD:` + explicit `make` verb list
 (`stack-setup stack-teardown up down restart upgrade update-db logs
 engine-report`); Makefile guard recipes self-escalate via `sudo -n -H -u
@@ -78,8 +80,9 @@ only.
 - **Escalation must use `sudo -H`** (HOME + XDG_RUNTIME_DIR notes above);
   sudoers rule is CWD-pinned, so run `make` from the repo.
 - **Streaming model**: client reads + ships bytes; daemon opens no user paths.
-  Same-path mount kept for result-line/move consistency only. Top-level
-  files only.
+  Same-path mount kept for result-line/move consistency only. Scans are
+  RECURSIVE (`.quarantine` pruned; chunks of 400 files per client); moves
+  into `.quarantine/` preserve relative path.
 - **ClamAV CLI hard facts (source + live verified, cost three debug cycles):**
   clamdscan has NO `--tcphost`/`--tcpport`; `--config-file` REPLACES stock
   conf; `LocalSocket` set ⇒ unix-only, no TCP fallback; `--ping` requires
