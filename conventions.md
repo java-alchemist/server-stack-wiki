@@ -198,6 +198,8 @@ GNU make **silently drops every lone `$` that is not followed by `(`, `{`, or `$
 
 Every literal dollar in a recipe — e.g., an awk/sed regex end anchor like `[[:space:]]*$` — must therefore be written as `$$`; the shell then receives exactly one `$` (safe inside single quotes).
 
+**Never wrap a whole recipe in `$$( ... )`.** `$$(cmd)` in a recipe expands to a command substitution *in command position*: the shell runs `cmd` first, then executes its **output** as a command. A `make logs` written this way executed the container's log lines (clamav-stack, 2026-11-29: `sh: Database: command not found`). Recipes are plain command lists with `$$` escapes — nothing more.
+
 Real incident (ha-stack, 2026-11-06): `probe-device`'s awk program contained `devices:[[:space:]]*$/{f=1;next}`. After expansion gawk received the program without the end anchor → syntax error → empty result → the target silently exited 0 reporting "no USB devices declared" while a device WAS declared. Audit existing Makefiles for lone-`$`: `grep -nE '(^|[^$])\$([^${(]|$)' Makefile`.
 
 ## 8. setup.sh Subcommands
