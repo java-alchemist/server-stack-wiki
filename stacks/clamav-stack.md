@@ -49,6 +49,33 @@ of any path; shares the verdict cache; exit 2 when infections were found.
 clamav` (the `-H` matters: engine podman needs HOME=/var/lib/clamav-stack and
 a clean XDG_RUNTIME_DIR).
 
+## Watch-dir doctrine (freya, 2026-11-30)
+
+Watch **landing zones** — where untrusted bytes actually arrive — not
+warehouses. Per user:
+
+- **bfrey**: `~/Downloads`, `~/Pictures`, `~/Documents` (+ `~/Desktop`
+  optional; skip `~/Videos`/`~/Music`/`~/Public` until something lands there —
+  adding later is one command, recursion covers subfolders from day one).
+- **`clamav` (stack user)**: NOTHING, deliberately — its home holds only
+  engine state; files landing there would mean the isolation boundary already
+  broke (daemon mounts zero user data; the mover never runs as it).
+- **root**: nothing — rootless watchers can't see `/root`, and scanning `/tmp`
+  means moving files out from under other programs.
+
+**Never-watch:** `~/.local/share/containers` (podman storage — contains the
+engine's own image layers), any dot-dir/app-data (`~/.thunderbird`,
+`~/.cache`, browser profiles — attachments are scanned where SAVED, not where
+journaled), game libraries / VM images / source checkouts (`~/IdeaProjects` —
+high churn, signature scans give little; ad-hoc `make scan PATHS=<clone>`
+instead, cache makes repeats free).
+
+Watches are **per-user by construction** (path units + movers run in each
+human's own session): a second human account = that user runs their own
+`make local-setup` + `add-watch` (with their own sudoers line — bootstrap
+generates it for `SUDO_USER`). Single-operator is a design property, not
+happenstance.
+
 ## Data
 
 | Data | Location | Notes |
