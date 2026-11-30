@@ -99,8 +99,14 @@ mounts correct, 3.9 M signatures, EICAR quarantined). v2 first live pass
 flag (fixed: generated config-file + `--stream`). **EICAR re-test pending to
 close v2.** Open besides: DB hot-reload after first timer fire.
 
-**ClamAV CLI hard facts (2026-11-29, from source, cost two debug cycles):**
-clamdscan has NO `--tcphost`/`--tcpport` — connection params come only from a
-parsed (clamd-style) config file, passed via `--config-file` which REPLACES
-the stock conf. If `LocalSocket` is set (image default always sets it)
-clamdscan uses the unix socket with no TCP fallback. `--ping` requires `=N`.
+**ClamAV CLI hard facts (2026-11-29, from source + live, cost three debug
+cycles):** clamdscan has NO `--tcphost`/`--tcpport` — connection params come
+only from a parsed (clamd-style) config file, passed via `--config-file`
+which REPLACES the stock conf. If `LocalSocket` is set (image default always
+sets it; stock path is `/tmp/clamd.sock`) clamdscan uses the unix socket with
+no TCP fallback. `--ping` requires `=N`. Server side: the image's stock
+clamd.conf **already enables TCPSocket 3310 / INADDR_ANY** — no env override
+needed; the entrypoint's `CLAMD_CONF_*` mechanism is CASE-SENSITIVE and a
+mismatched name gets appended verbatim → clamd exits on the unknown
+directive, but freshclamd keeps the container "Up (starting)" — silent
+failure mode, check `make logs` not just `make status`.
