@@ -44,6 +44,8 @@ units only react to the watched dir's own top level).
 `bfrey ALL=(clamav) CWD=<repo> NOPASSWD:` + explicit `make` verb list
 (`stack-setup stack-teardown up down restart upgrade update-db logs
 engine-report`); Makefile guard recipes self-escalate via `sudo -n -H -u
+`make scan PATHS=...` (operator-side, not escalated) = on-demand recursive scan
+of any path; shares the verdict cache; exit 2 when infections were found.
 clamav` (the `-H` matters: engine podman needs HOME=/var/lib/clamav-stack and
 a clean XDG_RUNTIME_DIR).
 
