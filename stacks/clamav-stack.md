@@ -1,81 +1,98 @@
 # clamav-stack
 
-ClamAV download triage on **freya** (Kinoite). No Tailscale node, no UI, no ports —
-a containerized `clamd` scans finished downloads and quarantines infected ones.
+ClamAV directory watch-and-triage on **freya** (Kinoite). No Tailscale node,
+no UI, no ports — a containerized `clamd` scans finished files in
+**operator-chosen watched directories** and quarantines infected ones.
 
 ## Role in the Fleet
 
-Protects the operator's workstation rather than serving the tailnet: every finished
-file in `~/Downloads` is scanned by `clamd` (official `clamav/clamav` image, rootless
-podman) and sorted — clean → `~/downloads-scanned`, infected → `~/downloads-quarantine`,
-scan error → stays put and hits the journal. A **host-stack rebuilt as a container
-stack** (2026-11-29): the original native/rpm-ostree design is preserved on branch
-`host-stack` and its README carries the migration/cleanup notes.
+Protects the operator's workstation rather than serving the tailnet. v2
+(2026-11-29): **ephemeral-client multi-watch**. Watches are opt-in per
+directory (`make add-watch DIR=...`, `make setup` configures none); every
+finished file in a watched dir is scanned and sorted —
+clean → `~/downloads-scanned/<watch>/`, infected →
+`~/downloads-quarantine/<watch>/`, scan error → stays put, journal alert.
+History: native host-stack → v1 container (single Downloads mount) → v2.
+Branch `host-stack` preserves the native design.
 
 ```
-browser ──> ~/Downloads ──(downloads-scan.path, host user unit)──> scan script
-             │  (ro bind mount, same path)                              │ podman exec
-             ▼                                                          ▼
-        [clamav-clamd: clamd + freshclam]  <──────────────────── clamdscan
-                                     clean ──> ~/downloads-scanned (host-side mv)
-                                  infected ──> ~/downloads-quarantine
+watched dirs (registry: ~/.config/clamav-stack/watches.list)
+  └─ downloads-scan-<label>.path ×N ──trigger──> shared downloads-scan.service
+        per pass: throwaway client container                    │ podman run --rm
+        (mounts ONLY that dir, ro, same path) ──TCP (bridge)──> [clamav-clamd]
+        host-side moves (operator): clean → downloads-scanned/<label>
+                                    infected → downloads-quarantine/<label>
 ```
 
 ## Services
 
 | Container | Image | Role |
 |---|---|---|
-| `clamav-clamd` | `clamav/clamav:1.4` (floating minor via `CLAMAV_TAG`) | scan daemon + DB updater; **no published ports**, reached only via `podman exec`. Downloads mounted read-only — the engine cannot write to user data. |
+| `clamav-clamd` | `clamav/clamav:1.4` (floating minor via `CLAMAV_TAG`) | scan daemon + DB updater. **Mounts nothing user-owned** — only `clamav-db/`. No published ports; reachable via `podman exec` (ping) and bridge-internal TCP from clients only. |
+| *(ephemeral client)* | same image, `--rm` | one per watched dir per pass; mounts that dir read-only at the identical path (clamd resolves filenames from the client's namespace), `label=disable`, `--pull never`. |
 
-Host-side (user-scope systemd + linger, rendered from `systemd/` templates by `local-setup`):
-`clamav-stack.service` (compose autostart), `clamav-stack-freshclam.timer` (twice-daily
-`exec freshclam`), `downloads-scan.path`/`.service` (watcher), `~/bin/downloads-scan.sh`.
+Host-side (user-scope systemd + linger, rendered from `systemd/` templates):
+`clamav-stack.service`, `clamav-stack-freshclam.timer`, one
+`downloads-scan-<label>.path` per watch → shared `downloads-scan.service`,
+`~/bin/downloads-scan.sh`.
 
 ## Data
 
 | Data | Location | Notes |
 |---|---|---|
-| Virus DB | `./clamav-db/` bind mount → `/var/lib/clamav` (~200 MB) | entrypoint chowns in-userns; survives recreate |
-| Clean / quarantined files | `~/downloads-scanned/`, `~/downloads-quarantine/` | operator data; never removed by teardown; `make status` warns while quarantine non-empty |
-| Config | repo `.env` → rendered `~/.config/clamav-stack/scan.env` | paths, `CLAMAV_TAG`, container name |
+| Virus DB | `./clamav-db/` bind → `/var/lib/clamav` (~110 MB as deployed) | engine's ONLY mount; survives recreate |
+| Watch registry | `~/.config/clamav-stack/watches.list` (`label|/abs/dir`) | managed ONLY via add-watch/remove-watch (exact-match awk lookups) |
+| Clean / quarantined | `~/downloads-scanned/<label>/`, `~/downloads-quarantine/<label>/` | per-watch subfolders avoid cross-dir clashes; never removed by teardown |
+| Config | repo `.env` → rendered `~/.config/clamav-stack/scan.env` | sort dirs, tag, container name |
 
 ## Secrets
 
-None. No `secrets/`, no `shared-deps` reads; egress is freshclam's DB pulls and
-the docs' EICAR URL only.
+None. No `secrets/`, no `shared-deps` reads; egress is freshclam's DB pulls
+only (clients are local `podman run`s).
 
 ## Deliberate deviations
 
-Operator session instead of stack user (must move files inside a `0700` operator
-home — foreign-user + rootless mounts can't); no tailscale/serve (no network
-surface); no dozzle-agent (freya lacks the shared mTLS pair — radiance precedent);
-no watchtower (desktop — `make upgrade` is deliberate; DB freshness is handled by
-the timer, which is the security-relevant half).
+Operator session instead of stack user — moves must happen inside a `0700`
+operator home, and v2 removes the original counterargument: the engine
+container mounts no user data at all, so the split-engine/mover isolation a
+stack user would buy is already achieved by construction (an escape sees
+only the DB). No tailscale/serve (no network surface — clamd TCP is
+bridge-internal); no dozzle-agent (freya lacks the mTLS pair — radiance
+precedent); no watchtower (desktop; timer handles the security-relevant DB
+freshness).
 
 ## Gotchas
 
-- **Same-path bind mount is the contract**: clamd opens pathnames as supplied by the
-  client; compose mounts `DOWNLOAD_DIR` identically inside and out.
-- **SELinux `label=disable`** on this container only: freshly downloaded files inherit
-  `user_home_t`, which a confined container can't read, and `:z` relabeling is a
-  one-shot that misses files created after boot. Rootless userns containment stays.
-- First boot is slow: entrypoint freshclam (~200 MB) gates the first ping; watcher
-  waits ~7 min, `make status` narrates.
-- Ping probe tries unix socket then TCP `127.0.0.1:3310` — image behavior varies by
-  version, so the design doesn't assume.
-- One-time verify after first timer fire: does the loaded DB hot-reload
-  (`clamdscan --version` advances)? If not, `NotifyClamd` is unset in the image →
-  add a `podman restart` to `scripts/update-db.sh`.
-- First-deploy bugs fixed 2026-11-29 before cutover: `make setup` ran only
-  bootstrap (an `exec` swallowed the local-setup half — same class of bug any stack
-  must avoid: never `exec` a sudo'd sub-phase that has steps following it), and a
-  root-owned clone under `/opt/data` broke `.env` writing. bootstrap now self-heals
-  repo ownership to the operator, jellyfin-prerequisite-check style.
+- **Same-path mount contract moved to the CLIENT** (compose mounts no user
+  dirs); scans are therefore per-directory passes. Top-level files only.
+- **Engine address discovery**: scan script resolves the daemon's bridge IP
+  via `podman inspect` and the network name via `podman network ls | grep
+  _clamav-net$` — project rename would still resolve.
+- **Watch units are many-to-one path→service**; systemd serializes passes
+  (oneshot), trigger-limited 30/min per watch.
+- **`label=disable`** on daemon AND clients (home files are `user_home_t`;
+  `:z` is one-shot and misses later files). Rootless userns kept.
+- First boot slow (freshclam ~200 MB gates the first ping).
+- One-time verify after first timer fire: DB hot-reload without restart
+  (`clamdscan --version` advances); else add restart to `update-db.sh`.
+- v1→v2 migration: `git pull && make local-setup && make down && make up`,
+  then `make add-watch DIR=~/Downloads` (v2 watches nothing by default).
+  legacy `downloads-scan.path` retired automatically by local-setup.
 
-## Verification status (2026-11-29)
+## First-deploy lessons (2026-11-29, v1 cycle)
 
-Scripts clean; `status.sh` verified to fail correctly on a podman-less host. **No
-end-to-end run on freya yet** — first run must confirm image pull (`1.4`), socket vs
-TCP, and DB hot-reload. Go-live gate: first green `make status` + EICAR acceptance
-test. The earlier native bootstrap on freya (freshclam failing, unresolved) is
-abandoned by this design — run the README's migration cleanup, then `make setup`.
+`make setup` ran only bootstrap — an `exec` swallowed the local-setup half
+(never `exec` a sudo'd sub-phase that has steps after it); root-owned clone
+under `/opt/data` broke `.env` (bootstrap now self-heals ownership,
+jellyfin-style); `clamdscan --ping` requires `=N`; Makefile recipes must
+never be wrapped in `$$( ... )` (output gets executed); the watcher runs the
+**installed copy** in `~/bin` — re-run `make local-setup` after pulls that
+touch it.
+
+## Verification status
+
+v1 was **live and EICAR-verified on freya 2026-11-29** (unix socket PONG,
+mounts correct, 3.9 M signatures, EICAR quarantined). **v2 needs its own
+first-run**: client `podman run` entrypoint override with `clamdscan` as
+command, bridge IP/network resolution, result parsing. Open besides: DB
+hot-reload after first timer fire.
