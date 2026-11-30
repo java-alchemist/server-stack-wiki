@@ -29,7 +29,7 @@ watched dirs (registry: ~/.config/clamav-stack/watches.list)
 | Container | Image | Role |
 |---|---|---|
 | `clamav-clamd` | `clamav/clamav:1.4` (floating minor via `CLAMAV_TAG`) | scan daemon + DB updater. **Mounts nothing user-owned** — only `clamav-db/`. No published ports; reachable via `podman exec` (ping) and bridge-internal TCP from clients only. |
-| *(ephemeral client)* | same image, `--rm` | one per watched dir per pass; mounts that dir read-only at the identical path (clamd resolves filenames from the client's namespace), `label=disable`, `--pull never`. |
+| *(ephemeral client)* | same image, `--rm` | one per watched dir per pass; mounts that dir read-only, `label=disable`, `--pull never`; scans with `clamdscan --stream --config-file=<generated TCPSocket/TCPAddr conf>` — the daemon never opens user paths and clamdscan has no TCP CLI flags. |
 
 Host-side (user-scope systemd + linger, rendered from `systemd/` templates):
 `clamav-stack.service`, `clamav-stack-freshclam.timer`, one
@@ -63,8 +63,9 @@ freshness).
 
 ## Gotchas
 
-- **Same-path mount contract moved to the CLIENT** (compose mounts no user
-  dirs); scans are therefore per-directory passes. Top-level files only.
+- **Streaming model**: client reads + ships bytes (`--stream`); daemon opens no
+  user paths. Same-path mount kept only for result-line/move consistency.
+  Top-level files only.
 - **Engine address discovery**: scan script resolves the daemon's bridge IP
   via `podman inspect` and the network name via `podman network ls | grep
   _clamav-net$` — project rename would still resolve.
@@ -92,7 +93,14 @@ touch it.
 ## Verification status
 
 v1 was **live and EICAR-verified on freya 2026-11-29** (unix socket PONG,
-mounts correct, 3.9 M signatures, EICAR quarantined). **v2 needs its own
-first-run**: client `podman run` entrypoint override with `clamdscan` as
-command, bridge IP/network resolution, result parsing. Open besides: DB
-hot-reload after first timer fire.
+mounts correct, 3.9 M signatures, EICAR quarantined). v2 first live pass
+(journal-verified): ephemeral-client lifecycle + entrypoint passthrough
++ per-watch triggering all work; the pass exposed the invented `--tcphost`
+flag (fixed: generated config-file + `--stream`). **EICAR re-test pending to
+close v2.** Open besides: DB hot-reload after first timer fire.
+
+**ClamAV CLI hard facts (2026-11-29, from source, cost two debug cycles):**
+clamdscan has NO `--tcphost`/`--tcpport` — connection params come only from a
+parsed (clamd-style) config file, passed via `--config-file` which REPLACES
+the stock conf. If `LocalSocket` is set (image default always sets it)
+clamdscan uses the unix socket with no TCP fallback. `--ping` requires `=N`.
