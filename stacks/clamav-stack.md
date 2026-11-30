@@ -80,7 +80,14 @@ only.
   range and rootless podman refuses; regular nologin user with
   `--home-dir /var/lib/clamav-stack --create-home`.
 - **Escalation must use `sudo -H`** (HOME + XDG_RUNTIME_DIR notes above);
-  sudoers rule is CWD-pinned, so run `make` from the repo.
+  sudoers rule is CWD-pinned, so run `make` from the repo. **Sudoers matches
+  make's EXACT argv** — `make --no-print-directory X` ≠ `/usr/bin/make X`
+  (falls through to password prompt; the jellyfin "no overrides forwarded"
+  trap, hit live 2026-11-30).
+- **The image runs a RESIDENT freshclamd** that flocks
+  `/var/log/clamav/freshclam.log` — manual/timer `freshclam` execs must pass
+  `--logfile=<other file>` or they die with "Failed to lock the log file"
+  (update-db.sh does; do not "fix" by killing the daemon, it IS the updater).
 - **Streaming model**: client reads + ships bytes; daemon opens no user paths.
   Same-path mount kept for result-line/move consistency only. Scans are
   RECURSIVE (`.quarantine` pruned; chunks of 400 files per client); moves
