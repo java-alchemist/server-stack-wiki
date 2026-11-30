@@ -96,6 +96,15 @@ only.
   confined containers; `:z` is one-shot). Rootless userns kept.
 - First boot slow (freshclam ~200 MB gates first ping); DB reload ~1-2 min
   after every recreate — scan script's readiness loop absorbs both.
+- **On-access scanning (clamonacc) considered & declined (2026-11-30):** Fedora's
+  `clamav` RPM ships clamonacc + units BY DEFAULT (`%bcond_without clamonacc`),
+  so packaging is a non-issue (`rpm-ostree install clamav` + reboot). The real
+  costs: it must run as a root system daemon (fanotify FAN_OPEN_PERM — can't be
+  confined to the stack user or container), it reads a HOST clamd.conf that
+  would have to point at our container's 127.0.0.1:3310, its preferred
+  FD-passing transport needs a shared unix socket (impossible over our TCP
+  seam — must verify streaming mode works), and PERM-event watching blocks
+  every opener on the watched trees. Model C rejected; sweep timer stays.
 - One-time verify after first timer fire: DB hot-reload without restart.
 - The watcher runs the INSTALLED script copy (`~/bin`) — `make local-setup`
   after pulls touching `scripts/downloads-scan.sh`.
