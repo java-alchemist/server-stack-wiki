@@ -11,10 +11,11 @@ Protects the operator's workstation rather than serving the tailnet. Watches
 are opt-in per directory (`make add-watch DIR=...`, `make setup` configures
 none); every finished file in a watched dir is scanned. **Clean files stay
 put** (verdict cached per mtime+size, `scan-cache`); only infected files move
-→ `~/downloads-quarantine/<watch>/` + journal alert; scan errors stay put,
-uncached. History: native host-stack → v1 container (single Downloads mount)
-→ v2 ephemeral clients (2026-11-29, EICAR-verified 11-30) → v3 user split →
-sorting dropped in favor of in-place-clean (2026-11-30).
+→ a hidden **`.quarantine/` subfolder inside that watched dir** + journal
+alert; scan errors stay put, uncached. History: native host-stack → v1
+container (single Downloads mount) → v2 ephemeral clients (2026-11-29,
+EICAR-verified 11-30) → v3 user split → in-place-clean + per-dir
+`.quarantine/` (2026-11-30).
 Branch `host-stack` preserves the native design.
 
 ```
@@ -23,7 +24,7 @@ watches ──> downloads-scan.service ──> per-dir throwaway clients
               (mount dir ro, --network host, clamdscan --stream
                with generated --config-file) ──TCP 127.0.0.1:3310──> [clamd]
               clean: stays (cached); infected moves as     owns ONLY
-              operator → downloads-quarantine/<label>      clamav-db/
+              operator → <watched dir>/.quarantine/        clamav-db/
 ```
 
 ## Services
@@ -50,7 +51,7 @@ a clean XDG_RUNTIME_DIR).
 |---|---|---|
 | Virus DB | `./clamav-db/` bind → `/var/lib/clamav` | owned `clamav:clamav` (bootstrap enforces); engine's ONLY mount; survives recreate |
 | Watch registry | `~/.config/clamav-stack/watches.list` (`label|/abs/dir`) | managed ONLY via add-watch/remove-watch (awk exact match) |
-| Quarantined | `~/downloads-quarantine/<label>/` | the ONLY moved files; never removed by teardown |
+| Quarantined | `<watched dir>/.quarantine/` | the ONLY moved files; hidden, never re-scanned, kept by teardown |
 | Clean verdict cache | `~/.config/clamav-stack/scan-cache` (`mtime\|size\|path`) | unchanged files never re-streamed |
 | Config | repo `.env` → `~/.config/clamav-stack/scan.env` | group-readable (no secrets); seam fixed 127.0.0.1:3310 |
 | Client conf | `~/.config/clamav-stack/client.conf` | regenerated per pass; forces TCP past stock LocalSocket |
