@@ -92,12 +92,14 @@ touch it.
 
 ## Verification status
 
-v1 was **live and EICAR-verified on freya 2026-11-29** (unix socket PONG,
-mounts correct, 3.9 M signatures, EICAR quarantined). v2 first live pass
-(journal-verified): ephemeral-client lifecycle + entrypoint passthrough
-+ per-watch triggering all work; the pass exposed the invented `--tcphost`
-flag (fixed: generated config-file + `--stream`). **EICAR re-test pending to
-close v2.** Open besides: DB hot-reload after first timer fire.
+**v2 VERIFIED on freya 2026-11-30** — `instream(10.89.1.3):
+Eicar-Test-Signature FOUND` + file in `downloads-quarantine/downloads/`:
+watches, ephemeral clients, streamed TCP scans, parsing, and moves all
+proven live. v1 verified 2026-11-29 (unix-socket form). Open: DB hot-reload
+after first timer fire (expected fine — entrypoint freshclamd hot-swaps DBs
+at runtime). **Next: v3 = dedicated `clamav` user for the engine** (fleet
+doctrine — the v2 design removed the last technical blocker; operator
+explicitly requested the split 2026-11-29).
 
 **ClamAV CLI hard facts (2026-11-29, from source + live, cost three debug
 cycles):** clamdscan has NO `--tcphost`/`--tcpport` — connection params come
