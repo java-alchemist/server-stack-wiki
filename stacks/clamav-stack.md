@@ -66,6 +66,11 @@ the timer, which is the security-relevant half).
 - One-time verify after first timer fire: does the loaded DB hot-reload
   (`clamdscan --version` advances)? If not, `NotifyClamd` is unset in the image →
   add a `podman restart` to `scripts/update-db.sh`.
+- First-deploy bugs fixed 2026-11-29 before cutover: `make setup` ran only
+  bootstrap (an `exec` swallowed the local-setup half — same class of bug any stack
+  must avoid: never `exec` a sudo'd sub-phase that has steps following it), and a
+  root-owned clone under `/opt/data` broke `.env` writing. bootstrap now self-heals
+  repo ownership to the operator, jellyfin-prerequisite-check style.
 
 ## Verification status (2026-11-29)
 
