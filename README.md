@@ -24,7 +24,7 @@ The conventions below apply to any host running this fleet pattern. Two hosts ar
 
 | Stack | Repo | Host Path (on freya) | User | Tailscale Node | Purpose |
 |-------|------|----------------------|------|----------------|---------|
-| Radiance | `radiance-stack` | `/opt/data/radiance-stack` | `radiance` | `radiance` | Qwen3.8-Flash-Next LLM inference (OpenAI-compatible API) on the R9700 |
+| Radiance | `radiance-stack` | `/opt/data/radiance-stack` | `radiance` | `radiance` | Qwen LLM inference (OpenAI-compatible API) on the R9700 — five profiles, one resident |
 | Server env | `server-stack` | `/opt/data/server-stack` | — (operator-driven) | — | Owns the shared `/opt/data/stack-env`; no containers |
 | ClamAV | `clamav-stack` | `/opt/data/clamav-stack` | — (operator session) | — | Downloads AV triage: containerized clamd scans `~/Downloads`, sorts scanned/quarantine; no ports, no secrets |
 
@@ -42,7 +42,7 @@ Deep dives into how each stack works, its services, data layout, secrets, and go
 - **[ha-stack](stacks/ha-stack.md)** — Home Assistant Core + ZHA; USB device passthrough via `make add-device` convention
 - **[jellyfin-stack](stacks/jellyfin-stack.md)** — Media streaming server with VA-API transcoding
 - **[immich-stack](stacks/immich-stack.md)** — Self-hosted photo library (PostgreSQL + Valkey)
-- **[radiance-stack](stacks/radiance-stack.md)** — Qwen3.8-Flash-Next LLM inference (AMD ROCm) with tailnet SERVE access
+- **[radiance-stack](stacks/radiance-stack.md)** — Qwen LLM inference (AMD ROCm), five profiles one resident, tailnet SERVE access
 - **[synapse-stack](stacks/synapse-stack.md)** — Matrix homeserver (Synapse) + Element Web, federation over SERVE :8448
 
 ## Conventions and Guides
