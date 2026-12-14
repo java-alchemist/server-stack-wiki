@@ -125,4 +125,4 @@ Pi-hole avoids publishing entirely — **host networking** gives FTL a direct :5
 
 ## Stack Location
 
-`/opt/data/home/dns-stack/` on tva (managed via WSL). Independent of turnstone-stack — separate repo, separate user.
+`/opt/data/dns-stack` on tva (standalone repo; managed from the freya workstation — commit + push, pull on tva). Independent of turnstone-stack — separate repo, separate user.
