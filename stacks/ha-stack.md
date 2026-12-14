@@ -1,5 +1,14 @@
 # ha-stack
 
+> **⚠️ RETIRED 2026-11-23.** Home Assistant moved off tva to a dedicated **HAOS
+> box** — where it runs now and how to reach it:
+> [home-assistant.md](../home-assistant.md). This stack was decommissioned
+> (tva containers gone; its `ha` Tailscale node deregistered — the name now
+> belongs to the box). The page stays as reference: the USB device-passthrough
+> convention (`make add-device`/`remove-device`, udev templates, `./devices/`
+> declarations, fail-loud semantics) and the rootless-bridge gotchas are
+> reusable fleet knowledge.
+
 Home Assistant Core in rootless Podman. Own Tailscale node **`ha`**; UI at `https://ha.<tailnet>.ts.net`. Repo: `github.com/java-alchemist/ha-stack`, deployed on tva at `/opt/data/ha-stack`.
 
 ## Role in the Fleet

@@ -12,13 +12,17 @@ The conventions below apply to any host running this fleet pattern. Two hosts ar
 |-------|------|--------------------|------|----------------|---------|
 | DNS | `dns-stack` | `/opt/data/home/dns-stack` | `dns` | `dns` | Pi-hole + Caddy (DNS/HTTPS infra) |
 | Dozzle | `dozzle-stack` | `/opt/data/dozzle-stack` | `dozzle` | `dozzle` | Central log viewer hub |
-| Home Assistant | `ha-stack` | `/opt/data/ha-stack` | `ha` | `ha` | Smart-home hub (HA Core + ZHA Zigbee) |
 | Jellyfin | `jellyfin-stack` | `/opt/data/jellyfin-stack` | `jellyfin` | `jellyfin` | Media streaming server |
 | Immich | `immich-stack` | `/opt/data/immich-stack` | `immich` | `immich` | Self-hosted photo library |
 | Synapse | `synapse-stack` | `/opt/data/synapse-stack` | `synapse` | `synapse` | Matrix homeserver + Element Web (chat/federation) |
 | Authentik | `authentik-stack` | `/opt/data/authentik-stack` | `authentik` | `authentik` | Identity provider — users, groups, SSO/OIDC |
 | CA | `ca-stack` | `/opt/data/ca-stack` | `ca` | `ca` | Home certificate authority (step-ca) + cert-install page |
 | Server env | `server-stack` | `/opt/data/server-stack` | — (operator-driven) | — | Owns the shared `/opt/data/stack-env`; no containers |
+
+> **Home Assistant is not in this table.** Since 2026-11-23 it runs on a
+> dedicated HAOS box with its own `ha` Tailscale node — LAN `192.168.1.84`,
+> URLs and routing rules in [home-assistant.md](home-assistant.md). The
+> `ha-stack` repo/stack is retired reference material.
 
 ### freya (Kinoite 45 — Ryzen 9800X3D, Radeon AI PRO R9700)
 
@@ -39,7 +43,8 @@ Deep dives into how each stack works, its services, data layout, secrets, and go
 - **[clamav-stack](stacks/clamav-stack.md)** — ClamAV download triage on freya (host-level; systemd units only)
 - **[dns-stack](stacks/dns-stack.md)** — Pi-hole DNS resolver + Caddy HTTPS reverse proxy
 - **[dozzle-stack](stacks/dozzle-stack.md)** — Central container log viewer hub (mTLS gRPC)
-- **[ha-stack](stacks/ha-stack.md)** — Home Assistant Core + ZHA; USB device passthrough via `make add-device` convention
+- **[home-assistant.md](home-assistant.md)** — where HA really runs: dedicated HAOS box, LAN + tailnet access paths, routing rules
+- **[ha-stack](stacks/ha-stack.md)** — *(retired 2026-11-23, HA moved to the HAOS box)* HA Core + ZHA on tva; USB device passthrough via `make add-device` convention — kept as reference
 - **[jellyfin-stack](stacks/jellyfin-stack.md)** — Media streaming server with VA-API transcoding
 - **[immich-stack](stacks/immich-stack.md)** — Self-hosted photo library (PostgreSQL + Valkey)
 - **[radiance-stack](stacks/radiance-stack.md)** — Qwen LLM inference (AMD ROCm), five profiles one resident, tailnet SERVE access

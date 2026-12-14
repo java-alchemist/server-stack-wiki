@@ -13,7 +13,9 @@ hosts:
 stacks:
   dns:       { host: tva, path: /opt/data/dns-stack }
   dozzle:    { host: tva, path: /opt/data/dozzle-stack }
-  ha:        { host: tva, path: /opt/data/ha-stack }
+  # ha: REMOVED 2026-12-04 — HA migrated to a dedicated HAOS box on 2026-11-23
+  #     (LAN 192.168.1.84, tailnet node 'ha' belongs to the box; ha-stack repo
+  #     retired as reference). See home-assistant.md.
   jellyfin:  { host: tva, path: /opt/data/jellyfin-stack }
   immich:    { host: tva, path: /opt/data/immich-stack }
   synapse:   { host: tva, path: /opt/data/synapse-stack }

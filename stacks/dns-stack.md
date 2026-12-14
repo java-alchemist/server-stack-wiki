@@ -7,7 +7,7 @@ Pi-hole DNS resolver + Caddy HTTPS reverse proxy (certs from the home CA via ACM
 The DNS stack provides two core infrastructure services:
 
 1. **Pi-hole** — Local DNS resolver with ad/tracker blocking and custom `.home.arpa` records for hostname resolution on the LAN/tailnet.
-2. **Caddy** — HTTPS reverse proxy for `.home.arpa` hostnames; routes to app backends over their tailnet SERVE endpoints. Certs are issued by the home CA (ca-stack / step-ca) via per-site ACME issuers. Publishes host ports `443:443` and `80:80` directly (setup persists `net.ipv4.ip_unprivileged_port_start=53`).
+2. **Caddy** — HTTPS reverse proxy for `.home.arpa` hostnames; routes to app backends over their tailnet SERVE endpoints (HA and the Jellyfin plain-HTTP site are deliberate **LAN-backend** exceptions — see Routing exceptions). Certs are issued by the home CA (ca-stack / step-ca) via per-site ACME issuers. Publishes host ports `443:443` and `80:80` directly (setup persists `net.ipv4.ip_unprivileged_port_start=53`).
 
 ## Services
 
@@ -15,7 +15,7 @@ The DNS stack provides two core infrastructure services:
 |---|---|---|
 | `dns-tailscale` | `tailscale/tailscale:latest` | Userspace tailscaled + SERVE (raw TCP :7007 → dozzle-agent, admin UI proxy). Not managed by watchtower (no label). |
 | `dns-pihole` | `pihole/pihole:latest` | DNS resolver, ad/tracker blocking. Runs with **host networking** so FTL binds :53 directly in the host netns and sees real client source IPs (rootless port publishing would NAT everything through slirp4netns). Web UI on all interfaces at :10053 — admin access primarily via SERVE (`https://dns.<tailnet>.ts.net/admin/`). Local records via `FTLCONF_dns_hosts` from `.env`. Managed by watchtower. |
-| `dns-caddy` | `caddy:2-alpine` | HTTPS reverse proxy for `.home.arpa` hostnames per `./caddy/Caddyfile`; backends over tailnet SERVE endpoints (`https://<node>.<tailnet-domain>`). Host ports `443:443`, `80:80` (ACME validation + fallback). Certs from the home CA via **per-site** ACME issuers — global `acme_ca` never applies to `.home.arpa` (certmagic treats them as internal); `pki/root.crt` is fetched by local-setup and mounted read-only. Managed by watchtower. |
+| `dns-caddy` | `caddy:2-alpine` | HTTPS reverse proxy for `.home.arpa` hostnames per `./caddy/Caddyfile`; backends over tailnet SERVE endpoints (`https://<node>.<tailnet-domain>`), HA + Jellyfin `:80` on LAN IPs (see Routing exceptions). Host ports `443:443`, `80:80` (ACME validation + fallback). Certs from the home CA via **per-site** ACME issuers — global `acme_ca` never applies to `.home.arpa` (certmagic treats them as internal); `pki/root.crt` is fetched by local-setup and mounted read-only. Managed by watchtower. |
 | `dns-dozzle-agent` | `amir20/dozzle:latest` (`agent`) | Reports this stack's containers to the central Dozzle hub over mTLS gRPC on :7007. Managed by watchtower. |
 | `dns-watchtower` | `containrrr/watchtower:latest` | Auto-updates labeled services hourly with rolling restart and rollback on healthcheck failure. Polls every 3600s. |
 
@@ -67,7 +67,7 @@ Routes Pi-hole admin UI via Tailscale HTTPS. Caddy serves the `.home.arpa` app r
   "Web": {
     "${TS_CERT_DOMAIN}:443": {
       "Handlers": {
-        "/": { "Proxy": "http://pihole:80" }
+        "/": { "Proxy": "http://host.containers.internal:10053" }
       }
     }
   }
@@ -86,7 +86,7 @@ Routes Pi-hole admin UI via Tailscale HTTPS. Caddy serves the `.home.arpa` app r
 
 ## Operations
 
-Standard Makefile targets apply (`make setup`, `up`, `down`, `restart`, `upgrade`, `serve`, `status`, `logs`, `validate`, `teardown`). `make rotate-pw` generates a new random web password (same format as setup), writes it to `secrets/.pihole_password`, restarts only `dns-pihole`, and prints the new value once.
+Standard Makefile targets apply (`make setup`, `up`, `down`, `restart`, `upgrade`, `serve`, `status`, `logs`, `validate`, `teardown`). `make rotate-pw` generates a new random web password (same format as setup), writes it to `secrets/.pihole_password`, restarts only `dns-pihole`, and prints the new value once. `make lan-route` advertises `LAN_CIDR` from `.env` as a tailnet **subnet route** for off-LAN reachability — see Tailnet DNS + off-LAN reachability; it runs on the operator account (one sudo) against the **host** tailscaled, not the sidecar.
 
 ### Re-apply SERVE routes
 
@@ -98,7 +98,7 @@ make serve   # restarts tailscale sidecar; re-applies serve.json for :7007 → d
 
 - Pi-hole DNS healthcheck uses `dig +short +norecurse @127.0.0.1 pi.hole` — if this fails, FTL isn't running or the named volume is stale from a v5 migration.
 - Low host ports ARE published here (443/80): setup persists `net.ipv4.ip_unprivileged_port_start=53`. Don't "fix" this back to high ports — LAN clients and step-ca's ACME validation expect port-less URLs.
-- No host port for DNS on the tailnet — FTL binds :53 directly in the host netns (host networking); Tailscale MagicDNS routes node-IP queries to the right machine.
+- **Tailnet DNS rides the HOST node, not the stack's `dns` node.** FTL binds :53 directly in the host netns (host networking), so a tailnet client must dial the host's own tailscale node (e.g. `tva.<tailnet-domain>:53`) — verified working. The stack's `dns` node CANNOT answer :53: userspace tailscaled delivers only `serve.json` forwards, and serve is TCP-only (DNS is UDP). Console split-DNS for `home.arpa` must therefore name the host node, "over Tailscale".
 - **Network backend:** tva's podman build REJECTS pasta (slirp4netns only) — setup.sh actively removes a stray `network_backend = "pasta"` from the dns user's containers.conf. DNS no longer depends on published UDP at all: FTL binds :53 directly via host networking.
 - `.home.arpa` sites need the explicit per-site `tls { ca ... }` issuer — global ACME options are ignored for internal names by certmagic. Don't "simplify" this away.
 
@@ -111,6 +111,23 @@ FTL runs with **host networking** and binds standard port 53 directly in the hos
 - **DNS 2:** `1.1.1.1` (Cloudflare — fallback if Pi-hole is down)
 
 **Local records** for `.home.arpa` names live in FTL's `[dns] hosts` via `FTLCONF_dns_hosts` in `.env` (HOSTS form, semicolon array): app names + apex `home.arpa` → tva LAN IP (Caddy serves them; step-ca resolves them for ACME), and app ts.net FQDNs → their Tailscale node IPs (Caddy's backends). `make local-setup` rebuilds this from live tailnet state.
+
+## Tailnet DNS + off-LAN reachability
+
+LAN DNS above is DHCP-driven; tailnet-connected devices get DNS from **Tailscale's own DNS config** instead (MagicDNS interposes whenever the app is connected — DHCP DNS does not reach them). Two console entries + one route make FTL authoritative for those devices:
+
+1. **Console → DNS → nameserver:** the host node (e.g. `tva.<tailnet-domain>`), "Serve DNS over Tailscale". FTL answers :53 on the host node — NOT on the stack's `dns` node (see Gotchas; verified by direct UDP probes both ways).
+2. **Console → DNS → Split DNS:** `home.arpa` → that nameserver. Connected devices then resolve `*.home.arpa` through FTL from anywhere; everything else follows normal rules.
+3. **Off-LAN routing:** FTL answers those names with **LAN IPs**, unroutable from e.g. cellular until tva advertises its LAN as a subnet route: `make lan-route` (dns-stack — runs `tailscale set --advertise-routes=$LAN_CIDR` on the host tailscaled, merging with any existing routes, one sudo) + approve in console Machines → tva → Edit route settings, ACLs must allow → `192.168.1.0/24`. Without the route, remote resolution succeeds and the connection hangs — that asymmetry is the give-away.
+
+## Routing exceptions
+
+Most `.home.arpa` sites proxy to the backend's **tailnet SERVE** endpoint. Two sites use **LAN backends on purpose**, so their LAN path survives tailnet/internet outages:
+
+- `ha.home.arpa` → `http://192.168.1.84:80` (dedicated HAOS box, off-fleet — see [home-assistant.md](../home-assistant.md))
+- `jellyfin.home.arpa:80` → `http://host.containers.internal:8096` (tva's own LAN-published port — Android TV clients that can't trust user CAs)
+
+HA's tailnet URL (`ha.<tailnet-domain>`) is served **by the box's own Tailscale node** — dns-stack defines no site for it and FTL carries no record for it (removed 2026-12-04; both were vestigial from the retired ha-stack era). MagicDNS always resolves ts.net names to the node itself, so Caddy could never intercept that traffic, and FTL's `ha.<tailnet-domain>` → tva mapping would even make a future tailnet backend dial Caddy itself.
 
 ## Admin UI Access
 

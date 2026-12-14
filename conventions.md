@@ -237,7 +237,7 @@ The setup script is called by Makefile targets and supports these subcommands:
 
 ## 10. Watchtower Auto-Update
 
-Most stacks run a watchtower container that monitors its services hourly and auto-updates containers with floating tags (`latest`, `release`, `9-alpine`). It rolls back automatically if a recreated container fails its healthcheck within the grace period. Exceptions: radiance-stack has none yet; ha-stack deliberately ships none (HA Core config is versioned with forward-only migrations, and tva's podman 4.9 + cgroupv2 breaks watchtower recreations).
+Most stacks run a watchtower container that monitors its services hourly and auto-updates containers with floating tags (`latest`, `release`, `9-alpine`). It rolls back automatically if a recreated container fails its healthcheck within the grace period. Exceptions: radiance-stack has none yet; ha-stack (retired 2026-11-23 — HA now runs on a dedicated HAOS box, see [home-assistant.md](home-assistant.md)) deliberately shipped none (HA Core config is versioned with forward-only migrations, and tva's podman 4.9 + cgroupv2 breaks watchtower recreations).
 
 Check what was updated:
 ```bash
