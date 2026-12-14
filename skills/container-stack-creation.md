@@ -13,10 +13,10 @@ hermes:
 Create a new container stack repo, add services to an existing one, modify compose/setup/Makefile, or update the wiki docs after any stack change.
 
 ## Source of Truth
-Read the wiki first for current conventions:
-- `/opt/data/server-stack-wiki/conventions.md` — fleet-wide patterns
-- `/opt/data/server-stack-wiki/new-stack-guide.md` — step-by-step creation guide
-- `/opt/data/server-stack-wiki/stacks/<name>.md` — per-stack docs (dns, dozzle, jellyfin, immich)
+Read the wiki first for current conventions. The wiki is NOT deployed on tva — use the freya workstation checkout (`~/IdeaProjects/workspace/stacks/server-stack-wiki/`) or clone https://github.com/java-alchemist/server-stack-wiki:
+- `server-stack-wiki/conventions.md` — fleet-wide patterns
+- `server-stack-wiki/new-stack-guide.md` — step-by-step creation guide
+- `server-stack-wiki/stacks/<name>.md` — per-stack docs (dns, dozzle, jellyfin, immich)
 Reference implementation: `jellyfin-stack` (`/opt/data/staging/jellyfin-stack/` or GitHub).
 
 ## Creating a New Stack
@@ -98,11 +98,11 @@ make serve    # re-apply SERVE routes
 4. On target server: `cd /opt/data/.../<app>-stack && git pull` then `make local-setup`, `make upgrade`, `make serve` (if networking changed)
 
 ## Wiki Update Rule
-**Always update the wiki in parallel with any stack change:**
-- Per-stack docs under `/opt/data/server-stack-wiki/stacks/<app>-stack.md`
+**Always update the wiki in parallel with any stack change** (edit the wiki checkout — see Source of Truth; it is not on tva):
+- Per-stack docs under `server-stack-wiki/stacks/<app>-stack.md`
 - Conventions (`conventions.md`) if fleet-wide patterns change
 - New-stack-guide (`new-stack-guide.md`) if templates diverge from reality
-Then `cd /opt/data/server-stack-wiki && git add -A && git commit -m "..." && git push`
+Then in the wiki checkout: `git add -A && git commit -m "..." && git push`
 
 ## Pitfalls
 - **PUID/GUID must be 0** in rootless mode. Container uid 0 = host stack user. Setting PUID=1000 breaks bind-mount ownership.
@@ -114,4 +114,4 @@ Then `cd /opt/data/server-stack-wiki && git add -A && git commit -m "..." && git
 - **Watchtower labels:** Only label app and agent containers. Never label tailscale sidecars or digest-pinned databases.
 
 ## Skill Replication Rule
-After creating any skill, also save a copy as `/opt/data/server-stack-wiki/skills/<skill-name>.md`. This keeps the wiki repo as the single source of truth for all operational knowledge — skills loaded from the profile are the agent-side shortcut that points back at it.
+After creating any skill, also save a copy as `server-stack-wiki/skills/<skill-name>.md` in the wiki checkout. This keeps the wiki repo as the single source of truth for all operational knowledge — skills loaded from the profile are the agent-side shortcut that points back at it.
