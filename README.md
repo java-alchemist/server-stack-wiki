@@ -48,6 +48,7 @@ Deep dives into how each stack works, its services, data layout, secrets, and go
 - **[jellyfin-stack](stacks/jellyfin-stack.md)** — Media streaming server with VA-API transcoding
 - **[immich-stack](stacks/immich-stack.md)** — Self-hosted photo library (PostgreSQL + Valkey)
 - **[radiance-stack](stacks/radiance-stack.md)** — Qwen LLM inference (AMD ROCm), five profiles one resident, tailnet SERVE access
+- **[daedalus-stack](stacks/daedalus-stack.md)** — Agent service (file/web tools, no code execution) behind Authentik OIDC; the one stack whose image is built from a GitHub release jar rather than pulled — watchtower cannot manage it
 - **[synapse-stack](stacks/synapse-stack.md)** — Matrix homeserver (Synapse) + Element Web, federation over SERVE :8448
 
 ## Conventions and Guides
