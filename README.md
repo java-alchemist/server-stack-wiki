@@ -57,7 +57,7 @@ Deep dives into how each stack works, its services, data layout, secrets, and go
 - **[new-stack-guide.md](new-stack-guide.md)** — Step-by-step to create a new container stack from scratch
 - **[review-2026-11.md](review-2026-11.md)** — Full-fleet review, 2026-11-27 (per-stack findings + cross-cutting items; supersedes [audit.md](audit.md))
 - **[kanban.md](kanban.md)** — Tracking projects with Hermes' built-in kanban board (CLI, boards, dependencies, agent-dispatched tasks)
-- **[Daedalus design](.plans/daedalus.md)** — Fleet control plane tool (Kotlin/GraalVM; CLI/TUI/GUI/MCP over one core); machine-readable fleet definition in [fleet.yaml](fleet.yaml)
+- **[Daedalus design](.plans/daedalus.md)** — Historical: the 2026-11-06 fleet control-plane concept, never built. Reconciled 2026-12-30 — the ambition (daedalus understanding stack management) survives as secondary scope; the four-frontend/native-binary architecture does not. The daedalus that exists is an agent service with a narrow tool surface, designed in [`ki/docs/daedalus-plan.md`](../ki/docs/daedalus-plan.md). Machine-readable fleet definition in [fleet.yaml](fleet.yaml)
 
 ## 3rd-Party Documentation
 

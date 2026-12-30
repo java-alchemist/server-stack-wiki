@@ -2,6 +2,47 @@
 
 Status: agreed 2026-11-06 · v1 scope locked · Kanban board: `daedalus`
 
+> ## Reconciled 2026-12-30 — ambition retained, architecture superseded
+>
+> daedalus exists and is running, but it is not this. The shipped shape is an
+> **agent service with a deliberately narrow tool surface** — file read/write and
+> web/API access, no code execution — designed in
+> [`ki/docs/daedalus-plan.md`](../../ki/docs/daedalus-plan.md) and built from it
+> (steps 1–6). This document's product, a four-frontend fleet control plane over
+> per-host agents, was never started: the GitHub repo did not exist until 2026-12-30,
+> and no `daedalus-agent` is deployed anywhere.
+>
+> **What survives.** The *ambition* — daedalus understanding stack management — is
+> retained as secondary scope, and several findings below still stand on their own:
+> the sudoers constraint (§ Inventory data source) is a live fact about the fleet,
+> `fleet.yaml` remains the source of truth for hosts and stacks, and attributing
+> every action to an identity is consistent with how the shipped service already
+> resolves a subject to a workspace.
+>
+> **What does not.** Four frontends (CLI/TUI/GUI/MCP), a GraalVM native binary,
+> JDK 21, Gradle 8.10, and `daedalus-agent` as the *product*. The shipped service
+> is Spring Boot on JDK 25 behind OIDC. Nothing here should be built as written.
+>
+> **The open question — and it is not resolved by this note.** The mechanism below
+> is a host agent running `make up/down/restart` under passwordless sudoers rules.
+> That is a code-execution surface, and it directly contradicts the premise the
+> shipped security model rests on: app-level confinement is credible *because*
+> daedalus has no execution surface (ki plan, "File-access enforcement"). A
+> prompt-injected agent that can restart or tear down stacks is a different risk
+> class from one that can only read and write its own tree. Stack management needs
+> its own design pass — authorization, blast radius, and whether it belongs in the
+> same service at all — before any of the below is treated as a plan.
+>
+> **OIDC delta.** The provisioned app (`/application/o/daedalus/`, provisioned
+> 2026-12-30) carries the web design's shape: confidential client, authorization
+> code, redirect `https://daedalus.tail6a7569.ts.net/login/oauth2/code/daedalus`.
+> Not present: `client_credentials`, the `daedalus` service account, and the
+> loopback `127.0.0.1:8462/callback` redirect. Those belong to the machine-identity
+> path below and are wanted only if that path is ever built.
+
+Everything past this point describes the 2026-11-06 design and is retained for
+history, not as a specification.
+
 ## What it is
 
 Daedalus manages the home server container stacks. One Kotlin core, four frontends over it: CLI (scriptable), TUI (interactive dashboard), GUI (desktop window), MCP server (agent tools). Each stack host runs a small `daedalus-agent` daemon; daedalus talks to agents over HTTP — no SSH in v1. Authentication goes through the fleet's existing IdP (authentik) — no per-agent tokens, and neither client nor agent keeps persistent state beyond an append-only audit log.

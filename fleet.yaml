@@ -1,12 +1,17 @@
-# Daedalus fleet definition — single source of truth for hosts + stacks.
-# Read by daedalus from a local clone of this repo (default /opt/data/server-stack-wiki).
-# Adding a host or stack = one block below + commit. See .plans/daedalus.md.
+# Fleet definition — single source of truth for hosts + stacks.
+# Adding a host or stack = one block below + commit.
+#
+# Named for daedalus, which was always meant to read it. The daedalus that
+# exists today (an agent service; see .plans/daedalus.md for the reconciled
+# history) does not read this file yet — nothing consumes it at runtime.
+# Keeping it accurate still matters: it is the inventory a human and any future
+# tool both work from.
 
 hosts:
   tva:
-    ssh: bfrey@tva          # BatchMode ssh — bootstrap/manual recovery only, not the v1 transport
-    agent_port: 8461        # daedalus-agent daemon, tailnet-only bind (see .plans/daedalus.md)
-    authentik_url: https://authentik.tail6a7569.ts.net   # IdP for agent auth (per-app endpoints /application/o/daedalus/)
+    ssh: bfrey@tva          # BatchMode ssh — bootstrap/manual recovery only, not a transport
+    agent_port: 8461        # RESERVED — no daemon listens here; see .plans/daedalus.md
+    authentik_url: https://authentik.tail6a7569.ts.net   # fleet IdP; daedalus' own app is /application/o/daedalus/
   freya:
     ssh: bfrey@freya          # Fedora Kinoite 45 — Radeon AI PRO R9700 (Navi 48, gfx1201; GPU index 0 only — never the iGPU), ~249 GiB RAM, models on /var/mnt/models (XFS NVMe 3.7 TB), podman 6.2 rootless, no Docker
 
