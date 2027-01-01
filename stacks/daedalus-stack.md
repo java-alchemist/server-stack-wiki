@@ -88,7 +88,7 @@ client, authorization code, redirect
 
 **`sub` is the username.** `sub_mode: hashed_user_id` returns `user.uid` at
 authentik 2026.8 — verified in `providers/oauth2/id_token.py`, not inferred from
-the enum's name. So `DAEDALUS_ALLOWED_SUBJECTS` holds readable names. A uid
+the enum's name, so the workspace directory is the username. A uid
 outside `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` is refused with 403, not sanitised, and
 renaming a user orphans their workspace.
 
@@ -100,7 +100,7 @@ failed start naming one of those is the app working as designed.
 ## Workspaces
 
 `./workspaces/` mounts at `/workspaces`; each subject gets `workspaces/<subject>`.
-Provisioning is **one step**: add them to `DAEDALUS_ALLOWED_SUBJECTS` and restart.
+Provisioning is **one step**: add them to the `daedalus-users` group in Authentik.
 
 daedalus creates the per-subject directory on first use, and it has to be daedalus
 that does it. The container writes as the stack user (rootless uid mapping,
