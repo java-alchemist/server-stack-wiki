@@ -183,13 +183,23 @@ Two independent halves, and **neither alone is enough**:
    invalidates every existing hub-and-agent until they all re-copy.
 
    ```bash
-   # on the new host, as a user in server-stack
-   scp bfrey@tva:/opt/data/stack-env/.dozzle-cert.pem \
-       bfrey@tva:/opt/data/stack-env/.dozzle-key.pem /tmp/
+   # on the new host
+   ssh -t tva 'sudo cat /opt/data/stack-env/.dozzle-cert.pem' > /tmp/.dozzle-cert.pem
+   ssh -t tva 'sudo cat /opt/data/stack-env/.dozzle-key.pem'  > /tmp/.dozzle-key.pem
    sudo install -m 640 -o root -g server-stack \
         /tmp/.dozzle-cert.pem /tmp/.dozzle-key.pem /opt/data/stack-env/
    shred -u /tmp/.dozzle-cert.pem /tmp/.dozzle-key.pem
    ```
+
+   Two things this assumes wrongly if written casually, both of which cost an
+   attempt on 2026-01-01:
+
+   - **`scp` will not work.** The pair is `root:server-stack` mode 640, and
+     `server-stack` holds *stack users* (`dns`, `dozzle`, `immich`, `jellyfin`,
+     `synapse`, `ca`, `ha`, `authentik`) — not operator accounts. Read it through
+     `sudo` instead of assuming your user can take it.
+   - **`ssh` needs `-t`.** Without a tty, sudo cannot prompt and the command dies
+     with "a terminal is required to read the password".
 
 2. **The agent has to be registered on the *hub's* host.** `setup.sh` writes
    `dozzle-agents.d/<stack>` into *its own* `$STACK_ENV_DIR` — on freya that's
@@ -198,10 +208,13 @@ Two independent halves, and **neither alone is enough**:
 
    ```bash
    # on tva
-   echo 'daedalus.tail6a7569.ts.net:7007|daedalus-stack' \
-     | sudo tee /opt/data/stack-env/dozzle-agents.d/daedalus-stack
-   sudo chmod 644 /opt/data/stack-env/dozzle-agents.d/daedalus-stack
+   ssh -t tva 'echo "daedalus.tail6a7569.ts.net:7007|daedalus-stack" \
+     | sudo tee /opt/data/stack-env/dozzle-agents.d/daedalus-stack > /dev/null'
    ```
+
+   The address is the **tailnet node name** (`TS_HOSTNAME`), not the machine the
+   stack happens to run on — the node follows the stack. daedalus on freya still
+   registers as `daedalus.tail6a7569.ts.net`, never `freya.…`.
 
 The address is the agent's **tailnet** name, not a LAN one: the hub dials
 `<node>.<tailnet-domain>:7007`, which is why the sidecar's `serve.json` needs a
