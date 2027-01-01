@@ -100,16 +100,18 @@ failed start naming one of those is the app working as designed.
 ## Workspaces
 
 `./workspaces/` mounts at `/workspaces`; each subject gets `workspaces/<subject>`.
-Provisioning is two deliberate steps, because daedalus refuses a subject with no
-directory rather than inventing one:
+Provisioning is **one step**: add them to `DAEDALUS_ALLOWED_SUBJECTS` and restart.
 
-```bash
-mkdir workspaces/alice && chmod 700 workspaces/alice
-# then add alice to DAEDALUS_ALLOWED_SUBJECTS and restart
-```
+daedalus creates the per-subject directory on first use, and it has to be daedalus
+that does it. The container writes as the stack user (rootless uid mapping,
+conventions §9), so a directory an operator creates by hand is owned by *them* —
+the agent can read it but not write it, which presents as a confinement failure
+and is a permissions one. An unlisted subject is still refused and gets nothing
+created; the creation is for granted users only.
 
 An empty allowlist refuses everyone — the safe direction for a misconfiguration,
-and not a working deployment.
+and not a working deployment. A misspelled entry yields an empty workspace rather
+than an error.
 
 ## Unverified
 
