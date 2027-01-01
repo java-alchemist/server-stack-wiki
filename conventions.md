@@ -183,23 +183,29 @@ Two independent halves, and **neither alone is enough**:
    invalidates every existing hub-and-agent until they all re-copy.
 
    ```bash
-   # on the new host
-   ssh -t tva 'sudo cat /opt/data/stack-env/.dozzle-cert.pem' > /tmp/.dozzle-cert.pem
-   ssh -t tva 'sudo cat /opt/data/stack-env/.dozzle-key.pem'  > /tmp/.dozzle-key.pem
+   # on the new host — no sudo needed for the read
+   scp bfrey@tva:/opt/data/dozzle-stack/secrets/.dozzle-cert.pem \
+       bfrey@tva:/opt/data/dozzle-stack/secrets/.dozzle-key.pem /tmp/
    sudo install -m 640 -o root -g server-stack \
         /tmp/.dozzle-cert.pem /tmp/.dozzle-key.pem /opt/data/stack-env/
    shred -u /tmp/.dozzle-cert.pem /tmp/.dozzle-key.pem
    ```
 
-   Two things this assumes wrongly if written casually, both of which cost an
-   attempt on 2026-01-01:
+   **Copy from the hub's `secrets/`, not from `$STACK_ENV_DIR`.** Both matter, and
+   both were got wrong on 2026-01-01:
 
-   - **`scp` will not work.** The pair is `root:server-stack` mode 640, and
-     `server-stack` holds *stack users* (`dns`, `dozzle`, `immich`, `jellyfin`,
-     `synapse`, `ca`, `ha`, `authentik`) — not operator accounts. Read it through
-     `sudo` instead of assuming your user can take it.
-   - **`ssh` needs `-t`.** Without a tty, sudo cannot prompt and the command dies
-     with "a terminal is required to read the password".
+   - The hub's compose mounts `./secrets/.dozzle-cert.pem` — *its own* copy. That
+     is what agents are validated against; `$STACK_ENV_DIR`'s is only the seed the
+     pair was generated from, and the two can drift.
+   - `$STACK_ENV_DIR`'s copy is `root:server-stack` mode 640, and `server-stack`
+     holds *stack users* (`dns`, `dozzle`, `immich`, `jellyfin`, `synapse`, `ca`,
+     `ha`, `authentik`) — not operator accounts. An operator cannot read it, so a
+     `scp` from there fails with `Permission denied` even though the file exists.
+     The hub's copy is `dozzle:dozzle-stack`, and anyone who runs stacks is in
+     that group, so the read just works.
+
+   If you do have to read `$STACK_ENV_DIR`'s copy, `ssh` needs `-t` — without a
+   tty sudo cannot prompt, and the command dies with "a terminal is required".
 
 2. **The agent has to be registered on the *hub's* host.** `setup.sh` writes
    `dozzle-agents.d/<stack>` into *its own* `$STACK_ENV_DIR` — on freya that's
