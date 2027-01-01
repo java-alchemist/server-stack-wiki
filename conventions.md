@@ -81,6 +81,14 @@ A shared directory at `/opt/data/stack-env/` holds credentials generated once an
 
 Each stack declares its shared dependencies in a `shared-deps` file (one relative path per line). `setup.sh` copies these into the stack's `secrets/` and registers them in `$STACK_ENV_DIR/.stack-manifest`.
 
+**`$STACK_ENV_DIR` is per-host and nothing replicates it.** Every entry above is
+generated on one host — tva — and a stack running elsewhere has no copy.
+Copying a shared secret to another host is a manual, deliberate act; see
+[Cross-host agents](#cross-host-agents) for the dozzle pair, which is the first
+case that needed it. Never regenerate a shared credential to "fix" a missing
+one: the dozzle pair, for instance, invalidates every existing hub-and-agent
+until they all re-copy.
+
 ## 5. Networking
 
 - **No host ports published.** All external access is via Tailscale SERVE reverse proxy.
@@ -141,7 +149,7 @@ tailscale:
 
 ## 6. Dozzle Integration
 
-Most stacks run a `dozzle-agent` service that reports its containers to the central hub (`dozzle-stack`) over mTLS gRPC on port 7007. (radiance-stack has none yet — freya's `$STACK_ENV_DIR` lacks the shared mTLS pair; the agent appears once it's provisioned.)
+Most stacks run a `dozzle-agent` service that reports its containers to the central hub (`dozzle-stack`) over mTLS gRPC on port 7007. The hub is on **tva**; a stack running elsewhere needs the pair copied and the agent registered on tva — see [Cross-host agents](#cross-host-agents) below. (radiance-stack has no agent yet, for that reason.)
 
 ```yaml
 dozzle-agent:
@@ -157,6 +165,65 @@ dozzle-agent:
 ```
 
 On setup, the stack registers its agent endpoint in `$STACK_ENV_DIR/dozzle-agents.d/<stack>` (format: `address|name`). The hub reads all files from this directory on every `make up`.
+
+### Cross-host agents
+
+**`$STACK_ENV_DIR` is per-host. Nothing replicates it.** Every assumption in
+`shared-deps`, `setup.sh`, and the agent registry is that the stack and the hub
+share one filesystem. That holds while every stack is on tva; it breaks the
+moment a stack runs elsewhere — and daedalus-stack (freya → tva hub) is the
+first to do so.
+
+Two independent halves, and **neither alone is enough**:
+
+1. **The mTLS pair has to be copied to the other host.** dozzle-stack's
+   bootstrap generates it once, into tva's `/opt/data/stack-env/`. A stack on
+   another host has no copy, and `setup.sh` fails with
+   `Missing Dozzle mTLS pair`. Copy it; **do not regenerate it** — a new pair
+   invalidates every existing hub-and-agent until they all re-copy.
+
+   ```bash
+   # on the new host, as a user in server-stack
+   scp bfrey@tva:/opt/data/stack-env/.dozzle-cert.pem \
+       bfrey@tva:/opt/data/stack-env/.dozzle-key.pem /tmp/
+   sudo install -m 640 -o root -g server-stack \
+        /tmp/.dozzle-cert.pem /tmp/.dozzle-key.pem /opt/data/stack-env/
+   shred -u /tmp/.dozzle-cert.pem /tmp/.dozzle-key.pem
+   ```
+
+2. **The agent has to be registered on the *hub's* host.** `setup.sh` writes
+   `dozzle-agents.d/<stack>` into *its own* `$STACK_ENV_DIR` — on freya that's
+   freya's directory, which tva's hub never reads. The registration therefore
+   has to be made by hand on tva:
+
+   ```bash
+   # on tva
+   echo 'daedalus.tail6a7569.ts.net:7007|daedalus-stack' \
+     | sudo tee /opt/data/stack-env/dozzle-agents.d/daedalus-stack
+   sudo chmod 644 /opt/data/stack-env/dozzle-agents.d/daedalus-stack
+   ```
+
+The address is the agent's **tailnet** name, not a LAN one: the hub dials
+`<node>.<tailnet-domain>:7007`, which is why the sidecar's `serve.json` needs a
+`TCP` forward for 7007 — userspace tailscaled only delivers traffic it forwards,
+so without it a dial to that address hits a dead end.
+
+Symptom guide, because the two failures look similar and both are silent-ish:
+
+| Symptom | Cause |
+|---|---|
+| `setup.sh` fails on `Missing Dozzle mTLS pair` | Half 1 — pair not on this host |
+| Agent runs, hub shows no logs for the stack | Half 2 — registered on the wrong host |
+| Hub shows the agent but the dial fails | `serve.json` missing the `TCP` 7007 forward |
+
+**Status: unverified.** Written 2026-01-01 while daedalus-stack was hitting
+exactly this; the commands above had not yet been run when this was recorded.
+Correct them against what actually happens before trusting the table.
+
+The general lesson: any shared secret or registry that `setup.sh` assumes is
+local is a cross-host trap. If a future stack needs something else from
+`stack-env` — not just the dozzle pair — it needs the same treatment, and the
+fix belongs in whatever generates it, not in each stack's `setup.sh`.
 
 ## 7. Makefile Targets
 
